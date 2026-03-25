@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>coRIDEx – Smart Bus Tracking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--bg:#0a0c10;--surface:#111318;--surface2:#181c24;--border:rgba(255,255,255,0.07);--accent:#00e5a0;--accent2:#3b82f6;--accent3:#f59e0b;--danger:#ef4444;--text:#f0f4f8;--muted:#6b7280;--card-bg:rgba(24,28,36,0.92);--glass:rgba(255,255,255,0.04);}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden;}
+h1,h2,h3,.brand{font-family:'Syne',sans-serif;}
+.app{display:flex;flex-direction:column;height:100vh;}
+.navbar{display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:56px;background:var(--surface);border-bottom:1px solid var(--border);z-index:200;flex-shrink:0;}
+.brand{font-size:21px;font-weight:800;letter-spacing:-0.5px;}.brand span{color:var(--accent);}
+.nav-links{display:flex;gap:2px;}
+.nav-btn{background:none;border:none;color:var(--muted);padding:6px 13px;border-radius:8px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;transition:all 0.2s;}
+.nav-btn:hover,.nav-btn.active{background:var(--glass);color:var(--text);}.nav-btn.active{color:var(--accent);}
+.nav-right{display:flex;align-items:center;gap:10px;}
+.role-badge{background:var(--surface2);border:1px solid var(--border);padding:3px 10px;border-radius:20px;font-size:12px;color:var(--muted);}
+.api-badge{display:flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);padding:3px 10px;border-radius:20px;font-size:11px;color:var(--muted);cursor:pointer;transition:all 0.2s;}
+.api-badge:hover{border-color:var(--accent2);color:var(--accent2);}
+.api-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0;}
+.api-dot.mock{background:var(--accent3);}
+.api-dot.error{background:var(--danger);}
+.logout-btn{background:none;border:1px solid var(--border);color:var(--muted);padding:5px 12px;border-radius:8px;cursor:pointer;font-size:12px;transition:all 0.2s;}
+.logout-btn:hover{border-color:var(--danger);color:var(--danger);}
+.body{display:flex;flex:1;overflow:hidden;}
+.sidebar{width:210px;background:var(--surface);border-right:1px solid var(--border);padding:12px 10px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;flex-shrink:0;}
+.sidebar-section{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;padding:8px 10px 4px;}
+.sidebar-btn{display:flex;align-items:center;gap:9px;background:none;border:none;border-left:2px solid transparent;color:var(--muted);padding:8px 10px;border-radius:8px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;width:100%;text-align:left;transition:all 0.2s;}
+.sidebar-btn:hover{background:var(--surface2);color:var(--text);}
+.sidebar-btn.active{background:var(--surface2);color:var(--accent);border-left-color:var(--accent);}
+.sidebar-icon{font-size:15px;width:18px;text-align:center;}
+.content{flex:1;overflow:hidden;position:relative;}
+/* LOGIN */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);position:relative;overflow:hidden;}
+.login-glow{position:absolute;width:700px;height:700px;background:radial-gradient(circle,rgba(0,229,160,0.07) 0%,transparent 70%);top:50%;left:50%;transform:translate(-50%,-50%);}
+.login-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:40px;width:420px;position:relative;z-index:1;box-shadow:0 24px 64px rgba(0,0,0,0.5);}
+.login-logo{font-family:'Syne',sans-serif;font-size:30px;font-weight:800;text-align:center;margin-bottom:6px;}.login-logo span{color:var(--accent);}
+.login-sub{text-align:center;color:var(--muted);font-size:13.5px;margin-bottom:28px;}
+.login-tabs{display:flex;background:var(--surface2);border-radius:10px;padding:3px;margin-bottom:22px;}
+.login-tab{flex:1;padding:8px;text-align:center;border-radius:8px;cursor:pointer;font-size:13.5px;color:var(--muted);transition:all 0.2s;border:none;background:none;font-family:'DM Sans',sans-serif;}
+.login-tab.active{background:var(--accent);color:#000;font-weight:600;}
+.form-group{margin-bottom:14px;}
+.form-label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:500;}
+.form-input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:10px 13px;border-radius:9px;font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color 0.2s;}
+.form-input:focus{border-color:var(--accent);}
+.login-submit{width:100%;background:var(--accent);color:#000;border:none;padding:12px;border-radius:10px;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;margin-top:6px;transition:opacity 0.2s;}
+.login-submit:hover{opacity:0.88;}
+/* CARDS */
+.card{background:var(--card-bg);border:1px solid var(--border);border-radius:14px;backdrop-filter:blur(10px);}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:16px 18px;}
+.stat-val{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;}
+.stat-label{font-size:12px;color:var(--muted);margin-top:3px;}
+/* BUS ROW */
+.bus-row{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:11px 13px;margin-bottom:8px;transition:all 0.2s;cursor:pointer;}
+.bus-row:hover,.bus-row.sel{border-color:var(--accent);background:var(--surface2);}
+.bus-badge{font-size:10.5px;padding:2px 7px;border-radius:5px;font-weight:600;white-space:nowrap;}
+.bus-badge.active{background:rgba(0,229,160,0.15);color:var(--accent);}
+.bus-badge.slow{background:rgba(245,158,11,0.15);color:var(--accent3);}
+.bus-badge.offline{background:rgba(107,114,128,0.2);color:var(--muted);}
+.bus-badge.delayed{background:rgba(239,68,68,0.15);color:var(--danger);}
+/* BUTTONS */
+.btn{padding:8px 16px;border-radius:8px;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;transition:all 0.2s;}
+.btn-primary{background:var(--accent);color:#000;font-weight:600;}.btn-primary:hover{opacity:0.9;}
+.btn-outline{background:none;border:1px solid var(--border);color:var(--text);}.btn-outline:hover{border-color:var(--accent);color:var(--accent);}
+.btn-danger{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:var(--danger);}.btn-danger:hover{background:rgba(239,68,68,0.2);}
+.btn-sm{padding:5px 10px;font-size:11.5px;}
+/* PAGE */
+.page{padding:20px;animation:fadeIn 0.3s ease;height:100%;overflow-y:auto;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+.page-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;margin-bottom:3px;}
+.page-sub{font-size:12.5px;color:var(--muted);margin-bottom:20px;}
+.section-title{font-family:'Syne',sans-serif;font-size:13.5px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:7px;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+/* ALERTS */
+.alert-item{background:var(--surface);border-left:3px solid;border-radius:9px;padding:11px 14px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start;}
+.alert-item.info{border-color:var(--accent2);}.alert-item.warn{border-color:var(--accent3);}.alert-item.danger{border-color:var(--danger);}
+.alert-time{font-size:11px;color:var(--muted);margin-top:2px;}
+/* TOAST */
+.toast-container{position:fixed;top:64px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:7px;}
+.toast{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:10px 14px;min-width:240px;max-width:300px;display:flex;align-items:center;gap:9px;font-size:13px;box-shadow:0 8px 32px rgba(0,0,0,0.5);animation:slideIn 0.3s ease;cursor:pointer;}
+@keyframes slideIn{from{transform:translateX(110%);opacity:0;}to{transform:translateX(0);opacity:1;}}
+.toast.accent{border-left:3px solid var(--accent);}.toast.warn{border-left:3px solid var(--accent3);}.toast.danger{border-left:3px solid var(--danger);}
+/* MISC */
+.progress-bar{height:3px;background:var(--surface2);border-radius:2px;overflow:hidden;}
+.progress-fill{height:100%;background:var(--accent);border-radius:2px;transition:width 0.8s ease;}
+.tabs{display:flex;gap:3px;background:var(--surface2);border-radius:9px;padding:3px;margin-bottom:14px;}
+.tab{flex:1;padding:7px;text-align:center;border-radius:6px;cursor:pointer;font-size:12.5px;color:var(--muted);transition:all 0.2s;border:none;background:none;font-family:'DM Sans',sans-serif;}
+.tab.active{background:var(--surface);color:var(--text);font-weight:600;}
+.bar-wrap{display:flex;align-items:flex-end;gap:3px;}
+.bar{flex:1;border-radius:3px 3px 0 0;opacity:0.75;transition:height 0.5s;}.bar:hover{opacity:1;}
+select{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 11px;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;outline:none;cursor:pointer;}
+select:focus{border-color:var(--accent);}
+.popup-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:3000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+.popup{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:24px;width:460px;max-width:95vw;position:relative;max-height:90vh;overflow-y:auto;}
+.popup-close{position:absolute;top:14px;right:14px;background:var(--surface2);border:none;color:var(--muted);width:26px;height:26px;border-radius:6px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;}
+.popup-close:hover{color:var(--text);}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;box-shadow:0 0 5px var(--accent);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}.pulse{animation:pulse 2s infinite;}
+.divider{height:1px;background:var(--border);margin:12px 0;}
+::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background:var(--surface2);border-radius:2px;}
+
+/* ═══════════════════════════════════
+   ENHANCED STOP TIMELINE WITH ETAs
+═══════════════════════════════════ */
+.stop-timeline{display:flex;flex-direction:column;gap:0;}
+.stop-item{display:flex;align-items:flex-start;gap:10px;position:relative;padding-bottom:2px;}
+.stop-item:not(:last-child)::after{content:'';position:absolute;left:11px;top:24px;width:2px;height:calc(100% - 8px);background:var(--border);}
+.stop-item.passed:not(:last-child)::after{background:rgba(0,229,160,0.3);}
+.stop-item.current:not(:last-child)::after{background:linear-gradient(to bottom,rgba(245,158,11,0.5),var(--border));}
+
+.stop-dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;flex-shrink:0;margin-top:2px;z-index:1;color:var(--muted);transition:all 0.3s;}
+.stop-dot.passed{background:rgba(0,229,160,0.2);border-color:rgba(0,229,160,0.6);color:var(--accent);}
+.stop-dot.current{background:var(--accent3);border-color:var(--accent3);color:#000;box-shadow:0 0 0 4px rgba(245,158,11,0.15),0 0 12px rgba(245,158,11,0.3);animation:currentPulse 2s infinite;}
+.stop-dot.upcoming{border-color:rgba(255,255,255,0.1);}
+@keyframes currentPulse{0%,100%{box-shadow:0 0 0 4px rgba(245,158,11,0.15),0 0 12px rgba(245,158,11,0.3);}50%{box-shadow:0 0 0 7px rgba(245,158,11,0.08),0 0 20px rgba(245,158,11,0.4);}}
+
+.stop-content{flex:1;padding:2px 0 14px;min-width:0;}
+.stop-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px;}
+.stop-name-text{font-size:12.5px;font-weight:500;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.stop-name-text.passed{color:var(--muted);font-size:12px;}
+.stop-name-text.current{color:var(--accent3);font-weight:700;font-size:13px;}
+.stop-name-text.upcoming{color:var(--text);}
+
+/* ETA pill */
+.eta-pill{flex-shrink:0;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:700;font-family:'Syne',sans-serif;white-space:nowrap;}
+.eta-pill.passed{background:rgba(0,229,160,0.1);color:var(--accent);border:1px solid rgba(0,229,160,0.2);}
+.eta-pill.current{background:rgba(245,158,11,0.15);color:var(--accent3);border:1px solid rgba(245,158,11,0.3);}
+.eta-pill.next{background:rgba(255,255,255,0.06);color:var(--text);border:1px solid rgba(255,255,255,0.1);}
+.eta-pill.upcoming{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.07);}
+
+.stop-meta{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--muted);}
+.stop-meta-tag{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:4px;padding:1px 5px;}
+
+/* API CONFIG PANEL */
+.api-panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px;}
+.api-panel-header{display:flex;align-items:center;gap:8px;margin-bottom:16px;}
+.api-mode-tabs{display:flex;gap:4px;background:var(--surface2);border-radius:8px;padding:3px;}
+.api-mode-tab{flex:1;padding:6px 10px;text-align:center;border-radius:6px;cursor:pointer;font-size:12px;color:var(--muted);border:none;background:none;font-family:'DM Sans',sans-serif;transition:all 0.2s;white-space:nowrap;}
+.api-mode-tab.active{background:var(--surface);color:var(--text);font-weight:600;}
+.api-field{margin-bottom:10px;}
+.api-field label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;}
+.api-input{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 11px;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:12.5px;outline:none;transition:border-color 0.2s;font-variant-numeric:tabular-nums;}
+.api-input:focus{border-color:var(--accent2);}
+.api-status-row{display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:11.5px;}
+.api-status-indicator{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.api-status-indicator.connected{background:var(--accent);box-shadow:0 0 6px var(--accent);}
+.api-status-indicator.mock{background:var(--accent3);box-shadow:0 0 6px var(--accent3);}
+.api-status-indicator.error{background:var(--danger);box-shadow:0 0 6px var(--danger);}
+.code-block{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:'Courier New',monospace;font-size:10.5px;color:var(--accent2);overflow-x:auto;white-space:pre;line-height:1.6;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel">
+const {useState,useEffect,useRef,useCallback,useMemo}=React;
+
+// ══════════════════════════════════════
+// 5 BUS ROUTES — 10 real Chennai stops each
+// avg speed between stops used for ETA calc
+// ══════════════════════════════════════
+const BUS_ROUTES = {
+  'BUS-01':{name:'Central → Tambaram Express',color:'#00e5a0',fare:32,stops:[
+    {name:'Chennai Central',lat:13.0827,lng:80.2707},
+    {name:'Egmore',lat:13.0780,lng:80.2625},
+    {name:'Saidapet',lat:13.0213,lng:80.2214},
+    {name:'Guindy',lat:13.0067,lng:80.2206},
+    {name:'St. Thomas Mount',lat:12.9920,lng:80.1985},
+    {name:'Pallavaram',lat:12.9768,lng:80.1490},
+    {name:'Chromepet',lat:12.9516,lng:80.1437},
+    {name:'Pammal',lat:12.9320,lng:80.1074},
+    {name:'Vandalur',lat:12.8980,lng:80.0820},
+    {name:'Tambaram',lat:12.9249,lng:80.1000},
+  ]},
+  'BUS-02':{name:'T Nagar → Anna Nagar Loop',color:'#3b82f6',fare:24,stops:[
+    {name:'T Nagar',lat:13.0418,lng:80.2341},
+    {name:'Kodambakkam',lat:13.0522,lng:80.2241},
+    {name:'Vadapalani',lat:13.0524,lng:80.2122},
+    {name:'Arumbakkam',lat:13.0708,lng:80.2109},
+    {name:'Koyambedu',lat:13.0694,lng:80.1938},
+    {name:'Aminjikarai',lat:13.0750,lng:80.2219},
+    {name:'Kilpauk',lat:13.0858,lng:80.2350},
+    {name:'Ayanavaram',lat:13.1001,lng:80.2400},
+    {name:'Anna Nagar East',lat:13.0869,lng:80.2103},
+    {name:'Anna Nagar West',lat:13.0891,lng:80.1977},
+  ]},
+  'BUS-03':{name:'Adyar → Porur Connector',color:'#f59e0b',fare:28,stops:[
+    {name:'Adyar',lat:13.0012,lng:80.2565},
+    {name:'Besant Nagar',lat:12.9993,lng:80.2672},
+    {name:'Thiruvanmiyur',lat:12.9830,lng:80.2593},
+    {name:'Velachery',lat:12.9788,lng:80.2209},
+    {name:'Vijayanagar',lat:12.9903,lng:80.2151},
+    {name:'Madipakkam',lat:12.9619,lng:80.1984},
+    {name:'Medavakkam',lat:12.9230,lng:80.1970},
+    {name:'Pallikaranai',lat:12.9290,lng:80.2163},
+    {name:'Sholinganallur',lat:12.9010,lng:80.2279},
+    {name:'Porur',lat:13.0359,lng:80.1570},
+  ]},
+  'BUS-04':{name:'Perambur → Velachery Metro',color:'#ec4899',fare:30,stops:[
+    {name:'Perambur',lat:13.1163,lng:80.2435},
+    {name:'Kolathur',lat:13.1227,lng:80.2249},
+    {name:'Villivakkam',lat:13.1007,lng:80.2110},
+    {name:'Thirumangalam',lat:13.0887,lng:80.2079},
+    {name:'CMBT',lat:13.0694,lng:80.1938},
+    {name:'Ashok Nagar',lat:13.0344,lng:80.2154},
+    {name:'K.K. Nagar',lat:13.0340,lng:80.2054},
+    {name:'Saidapet',lat:13.0213,lng:80.2214},
+    {name:'Guindy',lat:13.0067,lng:80.2206},
+    {name:'Velachery',lat:12.9788,lng:80.2209},
+  ]},
+  'BUS-05':{name:'Sholinganallur → Broadway',color:'#a78bfa',fare:26,stops:[
+    {name:'Sholinganallur',lat:12.9010,lng:80.2279},
+    {name:'OMR Perungudi',lat:12.9589,lng:80.2456},
+    {name:'Taramani',lat:12.9853,lng:80.2380},
+    {name:'Thiruvanmiyur',lat:12.9830,lng:80.2593},
+    {name:'Adyar',lat:13.0012,lng:80.2565},
+    {name:'Nandanam',lat:13.0267,lng:80.2505},
+    {name:'Teynampet',lat:13.0337,lng:80.2501},
+    {name:'Anna Salai',lat:13.0524,lng:80.2505},
+    {name:'Park Town',lat:13.0785,lng:80.2730},
+    {name:'Broadway',lat:13.0927,lng:80.2874},
+  ]}
+};
+const BUS_IDS=Object.keys(BUS_ROUTES);
+
+function haversineKm(a,b){
+  const R=6371,dLat=(b.lat-a.lat)*Math.PI/180,dLng=(b.lng-a.lng)*Math.PI/180;
+  const x=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+
+function lerp(a,b,t){return {lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t};}
+
+/**
+ * Compute ETA (minutes) to each stop from current bus position.
+ * Returns array: [{stopIndex, name, etaMin, distKm, state:'passed'|'current'|'next'|'upcoming'}]
+ */
+function computeStopETAs(bus){
+  const stops=BUS_ROUTES[bus.bus_id].stops;
+  const speed=Math.max(bus.speed,5); // km/h, avoid div-by-0
+  const results=[];
+  // Distance remaining to exit current segment
+  const curStop=stops[bus.stopIndex];
+  const nxtStop=stops[(bus.stopIndex+1)%stops.length];
+  const segDist=haversineKm(curStop,nxtStop);
+  const remainInSeg=segDist*(1-bus.progress); // km to next stop
+  let cumMin=(remainInSeg/speed)*60;
+
+  for(let i=0;i<stops.length;i++){
+    if(i<bus.stopIndex){
+      results.push({stopIndex:i,name:stops[i].name,etaMin:null,distKm:null,state:'passed'});
+    } else if(i===bus.stopIndex){
+      results.push({stopIndex:i,name:stops[i].name,etaMin:null,distKm:null,state:'current'});
+    } else if(i===(bus.stopIndex+1)%stops.length && bus.stopIndex<stops.length-1){
+      const eta=cumMin;
+      results.push({stopIndex:i,name:stops[i].name,etaMin:eta,distKm:remainInSeg,state:'next'});
+      // accumulate for further stops
+      if(i+1<stops.length){
+        const nextDist=haversineKm(stops[i],stops[i+1]);
+        cumMin+=((nextDist/speed)*60)+1.5; // 1.5 min dwell per stop
+      }
+    } else {
+      if(i>bus.stopIndex+1){
+        // sum distances from stop i-1 to i
+        const d=haversineKm(stops[i-1],stops[i]);
+        cumMin+=(d/speed)*60+1.5;
+      }
+      results.push({stopIndex:i,name:stops[i].name,etaMin:cumMin,distKm:null,state:'upcoming'});
+    }
+  }
+  return results;
+}
+
+function fmtEta(min){
+  if(min===null) return null;
+  if(min<1) return '<1 min';
+  if(min<60) return `${Math.round(min)} min`;
+  const h=Math.floor(min/60),m=Math.round(min%60);
+  return m>0?`${h}h ${m}m`:`${h}h`;
+}
+
+// ══════════════════════════════════════
+// CLOUD API ADAPTER
+// Drop-in replacement for mock data.
+// Swap `mode` to 'rest' | 'firebase' | 'ws'
+// ══════════════════════════════════════
+class BusApiAdapter {
+  constructor(config={}){
+    this.mode=config.mode||'mock'; // 'mock' | 'rest' | 'firebase' | 'websocket'
+    this.baseUrl=config.baseUrl||'';
+    this.wsUrl=config.wsUrl||'';
+    this.apiKey=config.apiKey||'';
+    this.pollMs=config.pollMs||3000;
+    this._ws=null;
+    this._pollTimer=null;
+    this._onData=null;
+    this._onError=null;
+    this._status='idle'; // 'idle'|'connecting'|'live'|'error'|'mock'
+  }
+
+  get status(){return this._status;}
+
+  /**
+   * Start streaming bus data.
+   * @param {(buses: object[]) => void} onData  called whenever fresh data arrives
+   * @param {(err: Error)      => void} onError called on transport errors
+   */
+  connect(onData, onError){
+    this._onData=onData;
+    this._onError=onError;
+    if(this.mode==='mock'){this._status='mock';return;}
+    if(this.mode==='rest'){this._startRest();return;}
+    if(this.mode==='firebase'){this._startFirebase();return;}
+    if(this.mode==='websocket'){this._startWs();return;}
+  }
+
+  disconnect(){
+    if(this._pollTimer) clearInterval(this._pollTimer);
+    if(this._ws){try{this._ws.close();}catch(e){}}
+    this._status='idle';
+  }
+
+  /** REST polling — GET /buses returns [{bus_id,lat,lng,speed,stopIndex,progress,status,crowd},...] */
+  async _startRest(){
+    this._status='connecting';
+    const fetch_=async()=>{
+      try{
+        const headers={'Content-Type':'application/json'};
+        if(this.apiKey) headers['x-api-key']=this.apiKey;
+        const r=await fetch(`${this.baseUrl}/buses`,{headers});
+        if(!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data=await r.json();
+        this._status='live';
+        this._onData&&this._onData(data);
+      }catch(e){
+        this._status='error';
+        this._onError&&this._onError(e);
+      }
+    };
+    await fetch_();
+    this._pollTimer=setInterval(fetch_,this.pollMs);
+  }
+
+  /** Firebase Realtime DB — reads /buses node */
+  async _startFirebase(){
+    this._status='connecting';
+    const poll=async()=>{
+      try{
+        const url=`${this.baseUrl}/buses.json${this.apiKey?`?auth=${this.apiKey}`:''}`;
+        const r=await fetch(url);
+        if(!r.ok) throw new Error(`Firebase ${r.status}`);
+        const obj=await r.json();
+        // Firebase returns {BUS-01:{...}, BUS-02:{...}}
+        const arr=Object.entries(obj||{}).map(([id,v])=>({bus_id:id,...v}));
+        this._status='live';
+        this._onData&&this._onData(arr);
+      }catch(e){
+        this._status='error';
+        this._onError&&this._onError(e);
+      }
+    };
+    await poll();
+    this._pollTimer=setInterval(poll,this.pollMs);
+  }
+
+  /** WebSocket — server pushes [{bus_id,...},...] on each frame */
+  _startWs(){
+    this._status='connecting';
+    const connect=()=>{
+      const ws=new WebSocket(this.wsUrl);
+      this._ws=ws;
+      ws.onopen=()=>{
+        this._status='live';
+        if(this.apiKey) ws.send(JSON.stringify({auth:this.apiKey}));
+      };
+      ws.onmessage=e=>{
+        try{const data=JSON.parse(e.data);this._onData&&this._onData(data);}catch{}
+      };
+      ws.onerror=()=>{this._status='error';this._onError&&this._onError(new Error('WS error'));};
+      ws.onclose=()=>{
+        if(this._status!=='idle'){
+          this._status='connecting';
+          setTimeout(connect,2000); // auto-reconnect
+        }
+      };
+    };
+    connect();
+  }
+}
+
+// Global adapter instance (configurable at runtime)
+let globalAdapter=new BusApiAdapter({
+  mode: 'firebase',
+  baseUrl: 'https://coridex-75b7c-default-rtdb.firebaseio.com'
+});
+
+function initBuses(){
+  return BUS_IDS.map((id,i)=>{
+    const stops=BUS_ROUTES[id].stops;
+    const si=(i*2)%stops.length;
+    const prog=0.1+Math.random()*0.5;
+    const nxt=(si+1)%stops.length;
+    const pos=lerp(stops[si],stops[nxt],prog);
+    return {bus_id:id,stopIndex:si,progress:prog,lat:pos.lat,lng:pos.lng,speed: 10 + Math.random() * 10,status:'active',crowd:['Low','Medium','High'][i%3],_delayed:false,_broken:false};
+  });
+}
+
+function useToasts(){
+  const [toasts,setToasts]=useState([]);
+  const add=useCallback((msg,type='accent',icon='🔔')=>{
+    const id=Date.now()+Math.random();
+    setToasts(p=>[...p.slice(-4),{id,msg,type,icon}]);
+    setTimeout(()=>setToasts(p=>p.filter(t=>t.id!==id)),4200);
+  },[]);
+  const remove=id=>setToasts(p=>p.filter(t=>t.id!==id));
+  return {toasts,add,remove};
+}
+
+function Toast({toasts,remove}){
+  return <div className="toast-container">{toasts.map(t=>(
+    <div key={t.id} className={`toast ${t.type||'accent'}`} onClick={()=>remove(t.id)}>
+      <span>{t.icon}</span><span>{t.msg}</span>
+    </div>
+  ))}</div>;
+}
+
+// ══════════════════════════════════════
+// BUS MAP
+// ══════════════════════════════════════
+function BusMap({buses,userPos,onBusClick,highlightId}){
+  const mapRef=useRef(null);
+  const mapObj=useRef(null);
+  const mks=useRef({});
+  const pls=useRef({});
+  const userMk=useRef(null);
+
+  useEffect(()=>{
+    if(mapObj.current)return;
+    const m=L.map(mapRef.current,{zoomControl:true}).setView([13.0500,80.2200],12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(m);
+    mapObj.current=m;
+    BUS_IDS.forEach(id=>{
+      const rt=BUS_ROUTES[id];
+      const ll=rt.stops.map(s=>[s.lat,s.lng]);
+      pls.current[id]=L.polyline(ll,{color:rt.color,weight:3,opacity:0.5,dashArray:'7 5'}).addTo(m);
+      rt.stops.forEach((stop,i)=>{
+        L.marker([stop.lat,stop.lng],{icon:L.divIcon({className:'',html:`<div style="width:9px;height:9px;border-radius:50%;background:${rt.color};opacity:0.8;border:1.5px solid rgba(255,255,255,0.8);box-shadow:0 1px 4px rgba(0,0,0,0.4)"></div>`,iconSize:[9,9],iconAnchor:[4,4]})}).addTo(m).bindTooltip(`<div style="font-family:Syne,sans-serif;font-size:11px;font-weight:700">${stop.name}</div><div style="font-size:10px;color:#999">Stop ${i+1} · ${id}</div>`,{direction:'top',offset:[0,-6]});
+      });
+    });
+  },[]);
+
+  useEffect(()=>{
+    if(!mapObj.current)return;
+    buses.forEach(bus=>{
+      const rt=BUS_ROUTES[bus.bus_id];
+      const color=bus._broken?'#6b7280':bus._delayed?'#ef4444':rt.color;
+      const num=bus.bus_id.replace('BUS-','');
+      const icon=L.divIcon({className:'',html:`<div style="background:${color};border:2.5px solid #fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;color:#000;font-family:Syne,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,0.55)">${num}</div>`,iconSize:[30,30],iconAnchor:[15,15]});
+      if(mks.current[bus.bus_id]){mks.current[bus.bus_id].setLatLng([bus.lat,bus.lng]);mks.current[bus.bus_id].setIcon(icon);}
+      else{const mk=L.marker([bus.lat,bus.lng],{icon}).addTo(mapObj.current);mk.on('click',()=>onBusClick&&onBusClick(bus));mks.current[bus.bus_id]=mk;}
+    });
+  },[buses]);
+
+  useEffect(()=>{
+    if(!mapObj.current)return;
+    BUS_IDS.forEach(id=>{
+      if(!pls.current[id])return;
+      if(!highlightId){pls.current[id].setStyle({opacity:0.5,weight:3});}
+      else{pls.current[id].setStyle(id===highlightId?{opacity:0.95,weight:5}:{opacity:0.12,weight:2});}
+    });
+    if(highlightId&&pls.current[highlightId]){
+      const ll=BUS_ROUTES[highlightId].stops.map(s=>[s.lat,s.lng]);
+      mapObj.current.fitBounds(ll,{padding:[40,40],maxZoom:14});
+    }
+  },[highlightId]);
+
+  useEffect(()=>{
+    if(!mapObj.current||!userPos)return;
+    const icon=L.divIcon({className:'',html:`<div style="background:#3b82f6;border:3px solid #fff;border-radius:50%;width:14px;height:14px;box-shadow:0 0 0 5px rgba(59,130,246,0.25)"></div>`,iconSize:[14,14],iconAnchor:[7,7]});
+    if(userMk.current)userMk.current.setLatLng(userPos);
+    else{userMk.current=L.marker(userPos,{icon}).addTo(mapObj.current);mapObj.current.setView(userPos,14);}
+  },[userPos]);
+
+  return <div ref={mapRef} style={{width:'100%',height:'100%',minHeight:'50px'}}/>;
+}
+
+// ══════════════════════════════════════
+// ENHANCED STOP TIMELINE WITH ETAs
+// ══════════════════════════════════════
+function StopTimeline({bus}){
+  const etas=useMemo(()=>computeStopETAs(bus),[bus]);
+  const rt=BUS_ROUTES[bus.bus_id];
+
+  return (
+    <div className="stop-timeline">
+      {etas.map((s,i)=>{
+        const isPassed=s.state==='passed';
+        const isCurrent=s.state==='current';
+        const isNext=s.state==='next';
+        const etaStr=fmtEta(s.etaMin);
+
+        return (
+          <div key={i} className={`stop-item ${s.state}`}>
+            <div className={`stop-dot ${s.state}`}>
+              {isPassed?'✓':isCurrent?'●':i+1}
+            </div>
+            <div className="stop-content">
+              <div className="stop-header">
+                <span className={`stop-name-text ${s.state}`}>{s.name}</span>
+                <div style={{display:'flex',gap:4,alignItems:'center',flexShrink:0}}>
+                  {isCurrent&&<span className="eta-pill current">HERE NOW</span>}
+                  {isPassed&&<span className="eta-pill passed">✓ Passed</span>}
+                  {isNext&&etaStr&&<span className="eta-pill next">⏱ {etaStr}</span>}
+                  {s.state==='upcoming'&&etaStr&&<span className="eta-pill upcoming">{etaStr}</span>}
+                </div>
+              </div>
+              {(isNext||s.state==='upcoming')&&etaStr&&(
+                <div className="stop-meta">
+                  <span className="stop-meta-tag">Stop {i+1}/10</span>
+                  {isNext&&<span className="stop-meta-tag" style={{color:rt.color,borderColor:rt.color+'44'}}>Next stop</span>}
+                  {s.state==='upcoming'&&i===etas.length-1&&<span className="stop-meta-tag" style={{color:'var(--accent3)',borderColor:'rgba(245,158,11,0.3)'}}>Terminal</span>}
+                </div>
+              )}
+              {isCurrent&&(
+                <div className="stop-meta">
+                  <span className="stop-meta-tag">Stop {i+1}/10</span>
+                  <span className="stop-meta-tag" style={{color:'var(--accent3)',borderColor:'rgba(245,158,11,0.3)'}}>⚡ {Math.round(bus.speed)} km/h</span>
+                  <span className="stop-meta-tag">👥 {bus.crowd}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// API CONFIGURATION PANEL (Admin)
+// ══════════════════════════════════════
+function ApiConfigPanel({apiStatus,onApply}){
+  const [mode,setMode]=useState('mock');
+  const [baseUrl,setBaseUrl]=useState('https://your-api.com/v1');
+  const [wsUrl,setWsUrl]=useState('wss://your-api.com/ws/buses');
+  const [apiKey,setApiKey]=useState('');
+  const [pollMs,setPollMs]=useState(3000);
+  const [expanded,setExpanded]=useState(false);
+
+  const modeLabels={'mock':'🟡 Mock','rest':'🌐 REST','firebase':'🔥 Firebase','websocket':'⚡ WebSocket'};
+
+  function apply(){
+    onApply({mode,baseUrl,wsUrl,apiKey,pollMs:Number(pollMs)});
+  }
+
+  const statusColor={'mock':'var(--accent3)','live':'var(--accent)','connecting':'var(--accent2)','error':'var(--danger)','idle':'var(--muted)'}[apiStatus]||'var(--muted)';
+
+  const samplePayload=`// Your API must return this shape:
+[
+  {
+    "bus_id": "BUS-01",
+    "lat": 13.0213,
+    "lng": 80.2214,
+    "speed": 38,
+    "stopIndex": 2,
+    "progress": 0.65,
+    "status": "active",
+    "crowd": "Medium"
+  },
+  ...
+]`;
+
+  return (
+    <div className="api-panel">
+      <div className="api-panel-header" style={{cursor:'pointer'}} onClick={()=>setExpanded(!expanded)}>
+        <div style={{width:10,height:10,borderRadius:'50%',background:statusColor,boxShadow:`0 0 7px ${statusColor}`,flexShrink:0}}/>
+        <span style={{fontFamily:'Syne',fontWeight:700,fontSize:13.5,flex:1}}>Cloud API Connection</span>
+        <span style={{fontSize:11,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.4px',marginRight:6}}>{apiStatus}</span>
+        <span style={{color:'var(--muted)',fontSize:13}}>{expanded?'▲':'▼'}</span>
+      </div>
+
+      {expanded&&<>
+        <div style={{marginBottom:12}}>
+          <label className="form-label" style={{fontSize:11,textTransform:'uppercase',letterSpacing:'0.4px'}}>Data Source</label>
+          <div className="api-mode-tabs">
+            {Object.entries(modeLabels).map(([k,v])=>(
+              <button key={k} className={`api-mode-tab ${mode===k?'active':''}`} onClick={()=>setMode(k)}>{v}</button>
+            ))}
+          </div>
+        </div>
+
+        {mode!=='mock'&&<>
+          {(mode==='rest'||mode==='firebase')&&(
+            <div className="api-field">
+              <label>{mode==='firebase'?'Firebase DB URL':'Base URL'}</label>
+              <input className="api-input" value={baseUrl} onChange={e=>setBaseUrl(e.target.value)} placeholder="https://…"/>
+            </div>
+          )}
+          {mode==='websocket'&&(
+            <div className="api-field">
+              <label>WebSocket URL</label>
+              <input className="api-input" value={wsUrl} onChange={e=>setWsUrl(e.target.value)} placeholder="wss://…"/>
+            </div>
+          )}
+          <div className="api-field">
+            <label>API Key / Auth Token</label>
+            <input className="api-input" type="password" value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="sk-…"/>
+          </div>
+          {(mode==='rest'||mode==='firebase')&&(
+            <div className="api-field">
+              <label>Poll Interval (ms)</label>
+              <input className="api-input" type="number" value={pollMs} min={500} max={30000} step={500} onChange={e=>setPollMs(e.target.value)}/>
+            </div>
+          )}
+        </>}
+
+        {mode==='mock'&&(
+          <div style={{background:'rgba(245,158,11,0.05)',border:'1px solid rgba(245,158,11,0.2)',borderRadius:8,padding:'10px 12px',marginBottom:12,fontSize:12,color:'var(--accent3)'}}>
+            🟡 Simulated data — buses move using the built-in physics engine. Switch to REST, Firebase, or WebSocket to connect real GPS trackers.
+          </div>
+        )}
+
+        <div style={{marginBottom:12}}>
+          <div style={{fontSize:11,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.4px',marginBottom:6}}>Expected API Payload Shape</div>
+          <div className="code-block">{samplePayload}</div>
+        </div>
+
+        <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+          <button className="btn btn-primary" style={{flex:1}} onClick={apply}>
+            {mode==='mock'?'Apply Mock Mode':'🔌 Connect'}
+          </button>
+          {mode!=='mock'&&<button className="btn btn-outline btn-sm" onClick={()=>{setMode('mock');onApply({mode:'mock'});}}>↩ Back to Mock</button>}
+        </div>
+
+        <div className="api-status-row" style={{marginTop:10}}>
+          <div className={`api-status-indicator ${apiStatus==='live'?'connected':apiStatus==='mock'?'mock':'error'}`}/>
+          <span style={{color:'var(--muted)'}}>Status:</span>
+          <span style={{color:statusColor,fontWeight:600}}>{apiStatus.toUpperCase()}</span>
+          <span style={{color:'var(--muted)',marginLeft:'auto',fontSize:10.5}}>
+            {mode==='mock'?'Built-in engine':mode==='rest'?`Polling every ${pollMs}ms`:mode==='websocket'?'Streaming':'Firebase RT'}
+          </span>
+        </div>
+      </>}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// LOGIN
+// ══════════════════════════════════════
+function Login({onLogin}){
+  const [role,setRole]=useState('user');
+  return (
+    <div className="login-wrap">
+      <div className="login-glow"/>
+      <div className="login-card">
+        <div className="login-logo">co<span>RIDE</span>x</div>
+        <div className="login-sub">Smart Real-Time Bus Tracking · Tamil Nadu</div>
+        <div className="login-tabs">
+          <button className={`login-tab ${role==='user'?'active':''}`} onClick={()=>setRole('user')}>🧑 Passenger</button>
+          <button className={`login-tab ${role==='admin'?'active':''}`} onClick={()=>setRole('admin')}>🛠 Fleet Admin</button>
+        </div>
+        <div className="form-group"><label className="form-label">Email</label><input className="form-input" type="email" defaultValue={role==='admin'?'admin@coridex.in':'user@coridex.in'}/></div>
+        <div className="form-group"><label className="form-label">Password</label><input className="form-input" type="password" defaultValue="••••••••"/></div>
+        <button className="login-submit" onClick={()=>onLogin(role)}>{role==='admin'?'🔐 Access Fleet Dashboard':'🚌 Enter Passenger View'}</button>
+        <div style={{textAlign:'center',marginTop:14,fontSize:11.5,color:'var(--muted)'}}>Demo mode — any credentials work</div>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// USER DASHBOARD
+// ══════════════════════════════════════
+function UserDashboard({page,toast,buses}){
+  const [selBus,setSelBus]=useState(null);
+  const [hlId,setHlId]=useState(null);
+  const [userPos,setUserPos]=useState(null);
+  const [from,setFrom]=useState('');
+  const [to,setTo]=useState('');
+  const [bestRoute,setBestRoute]=useState(null);
+
+  const allStops=useMemo(()=>{const s=new Set();BUS_IDS.forEach(id=>BUS_ROUTES[id].stops.forEach(st=>s.add(st.name)));return [...s].sort();},[]);
+
+  // Keep popup bus fresh as position updates
+  const liveBus=useMemo(()=>selBus?buses.find(b=>b.bus_id===selBus.bus_id)||selBus:null,[buses,selBus]);
+
+  function locate(){
+    navigator.geolocation.getCurrentPosition(
+      p=>{setUserPos([p.coords.latitude,p.coords.longitude]);toast('📍 Location enabled');},
+      ()=>{setUserPos([13.0500,80.2200]);toast('Using Chennai centre','warn','📍');}
+    );
+  }
+  function findBus(){
+    if(!from||!to){toast('Select FROM and TO stops first','warn','⚠️');return;}
+    let best=buses.find(b=>{const s=BUS_ROUTES[b.bus_id].stops;return s.some(x=>x.name===from)&&s.some(x=>x.name===to);})||buses.find(b=>b.status==='active')||buses[0];
+    const dist=(Math.random()*14+3).toFixed(1);
+    const fare=10+Math.round(dist*2);
+    const eta=Math.floor(Math.random()*15)+3;
+    setBestRoute({from,to,dist,fare,bus:best.bus_id,eta,co2:(dist*0.15).toFixed(2)});
+    setHlId(best.bus_id);
+    toast(`🚌 ${best.bus_id} in ${eta} min · ₹${fare}`,'accent','🚌');
+  }
+  function clickBus(bus){setSelBus(bus);setHlId(bus.bus_id);toast(`Viewing ${bus.bus_id} · ${BUS_ROUTES[bus.bus_id].name}`,'accent','🗺');}
+
+  if(page==='commute') return <CommuteOptimizer buses={buses} toast={toast}/>;
+  if(page==='eco')     return <EcoMode buses={buses} toast={toast}/>;
+  if(page==='alerts')  return <AlertsPage buses={buses} toast={toast}/>;
+
+  return (
+    <div style={{display:'flex',height:'100%',overflow:'hidden'}}>
+      {/* Left panel */}
+      <div style={{width:340,background:'var(--surface)',borderRight:'1px solid var(--border)',display:'flex',flexDirection:'column',overflow:'hidden',flexShrink:0}}>
+        <div style={{padding:'14px 14px 0',flexShrink:0}}>
+          <div className="page-title" style={{fontSize:17}}>Live Bus Finder</div>
+          <div className="page-sub" style={{marginBottom:10}}>5 buses • Chennai routes</div>
+          <div style={{display:'flex',flexDirection:'column',gap:7,marginBottom:10}}>
+            <select value={from} onChange={e=>setFrom(e.target.value)} style={{width:'100%'}}><option value="">📍 From Stop…</option>{allStops.map(s=><option key={s}>{s}</option>)}</select>
+            <select value={to} onChange={e=>setTo(e.target.value)} style={{width:'100%'}}><option value="">🏁 To Stop…</option>{allStops.filter(s=>s!==from).map(s=><option key={s}>{s}</option>)}</select>
+            <button className="btn btn-primary" style={{width:'100%'}} onClick={findBus}>🔍 Find Best Bus</button>
+          </div>
+          {bestRoute&&(
+            <div style={{background:'rgba(0,229,160,0.06)',border:'1px solid rgba(0,229,160,0.3)',borderRadius:10,padding:'11px 13px',marginBottom:10}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:5}}>
+                <span style={{fontFamily:'Syne',fontWeight:800,fontSize:14,color:BUS_ROUTES[bestRoute.bus]?.color}}>{bestRoute.bus}</span>
+                <span style={{background:'rgba(0,229,160,0.15)',color:'var(--accent)',fontSize:10,padding:'2px 7px',borderRadius:5}}>Best</span>
+              </div>
+              <div style={{fontSize:11.5,color:'var(--muted)',marginBottom:6}}>{bestRoute.from} → {bestRoute.to}</div>
+              <div style={{display:'flex',gap:12,flexWrap:'wrap',fontSize:11.5}}>
+                <span>⏱ {bestRoute.eta} min</span>
+                <span>💰 ₹{bestRoute.fare}</span>
+                <span>📏 {bestRoute.dist} km</span>
+                <span>🌿 {bestRoute.co2} kg</span>
+              </div>
+            </div>
+          )}
+          <div style={{display:'flex',gap:7,marginBottom:10}}>
+            <button className="btn btn-outline btn-sm" style={{flex:1}} onClick={locate}>📍 My Location</button>
+            {hlId&&<button className="btn btn-outline btn-sm" style={{flex:1}} onClick={()=>setHlId(null)}>🗺 All Routes</button>}
+          </div>
+        </div>
+        <div className="divider" style={{margin:'0'}}/>
+        <div style={{flex:1,overflowY:'auto',padding:'10px 12px'}}>
+          <div className="section-title"><span className="live-dot pulse"/> 5 Buses Live</div>
+          {buses.map(b=>{
+            const rt=BUS_ROUTES[b.bus_id];
+            const etas=computeStopETAs(b);
+            const nextEta=etas.find(e=>e.state==='next');
+            const curStop=rt.stops[b.stopIndex];
+            const nxtStop=rt.stops[(b.stopIndex+1)%rt.stops.length];
+            return (
+              <div key={b.bus_id} className={`bus-row ${selBus?.bus_id===b.bus_id?'sel':''}`} onClick={()=>clickBus(b)}>
+                <div style={{width:10,height:10,borderRadius:'50%',background:rt.color,boxShadow:`0 0 7px ${rt.color}`,flexShrink:0}}/>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                    <span style={{fontFamily:'Syne',fontWeight:700,fontSize:13.5}}>{b.bus_id}</span>
+                    <div style={{display:'flex',gap:4,alignItems:'center'}}>
+                      {nextEta&&<span style={{fontSize:10,color:rt.color,fontWeight:700}}>⏱{fmtEta(nextEta.etaMin)}</span>}
+                      <span className={`bus-badge ${b.status}`}>{b.status}</span>
+                    </div>
+                  </div>
+                  <div style={{fontSize:11,color:'var(--muted)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{rt.name}</div>
+                  <div style={{fontSize:11,marginTop:2}}>
+                    <span style={{color:rt.color}}>{curStop?.name}</span>
+                    <span style={{color:'var(--muted)'}}> → {nxtStop?.name}</span>
+                  </div>
+                  <div style={{display:'flex',gap:10,marginTop:3,fontSize:11,color:'var(--muted)'}}>
+                    <span>Stop {b.stopIndex+1}/10</span>
+                    <span>⚡ {Math.round(b.speed)} km/h</span>
+                    <span>👥 {b.crowd}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* MAP */}
+      <div style={{flex:1,position:'relative',overflow:'hidden'}}>
+        <BusMap buses={buses} userPos={userPos} highlightId={hlId} onBusClick={clickBus}/>
+        <div style={{position:'absolute',bottom:14,right:14,background:'var(--card-bg)',border:'1px solid var(--border)',borderRadius:11,padding:'10px 13px',zIndex:1000,backdropFilter:'blur(12px)'}}>
+          <div style={{fontSize:10,color:'var(--muted)',fontWeight:700,textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:7}}>Route Legend</div>
+          {BUS_IDS.map(id=>(
+            <div key={id} style={{display:'flex',alignItems:'center',gap:7,marginBottom:5}}>
+              <div style={{width:20,height:3,background:BUS_ROUTES[id].color,borderRadius:2}}/>
+              <span style={{fontSize:11}}><b>{id}</b> {BUS_ROUTES[id].name.split('→')[0].trim()}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* BUS POPUP with ETA timeline */}
+      {liveBus&&(
+        <div className="popup-overlay" onClick={()=>setSelBus(null)}>
+          <div className="popup" onClick={e=>e.stopPropagation()}>
+            <button className="popup-close" onClick={()=>setSelBus(null)}>✕</button>
+            {(()=>{
+              const rt=BUS_ROUTES[liveBus.bus_id];
+              const cur=rt.stops[liveBus.stopIndex];
+              const nxt=rt.stops[(liveBus.stopIndex+1)%rt.stops.length];
+              const nextEta=computeStopETAs(liveBus).find(e=>e.state==='next');
+              return <>
+                <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:16}}>
+                  <div style={{background:rt.color,color:'#000',width:42,height:42,borderRadius:11,display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Syne',fontWeight:800,fontSize:15,flexShrink:0}}>{liveBus.bus_id.replace('BUS-','')}</div>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontFamily:'Syne',fontWeight:800,fontSize:16}}>{liveBus.bus_id}</div>
+                    <div style={{fontSize:12,color:'var(--muted)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{rt.name}</div>
+                  </div>
+                  <span className={`bus-badge ${liveBus.status}`}>{liveBus.status}</span>
+                </div>
+
+                <div className="three-col" style={{gap:8,marginBottom:14}}>
+                  {[
+                    {l:'Speed',v:`${Math.round(liveBus.speed)} km/h`,i:'⚡'},
+                    {l:'Stop',v:`${liveBus.stopIndex+1} / 10`,i:'📍'},
+                    {l:'Crowd',v:liveBus.crowd,i:'👥'},
+                    {l:'Base Fare',v:`₹${rt.fare}`,i:'💰'},
+                    {l:'CO₂ saved',v:`${(liveBus.stopIndex*0.3).toFixed(1)} kg`,i:'🌿'},
+                    {l:'Next stop ETA',v:nextEta?fmtEta(nextEta.etaMin):'—',i:'⏱'},
+                  ].map(x=>(
+                    <div key={x.l} style={{background:'var(--surface2)',borderRadius:9,padding:'9px 10px'}}>
+                      <div style={{fontSize:17,marginBottom:3}}>{x.i}</div>
+                      <div style={{fontFamily:'Syne',fontWeight:700,fontSize:14}}>{x.v}</div>
+                      <div style={{fontSize:10.5,color:'var(--muted)'}}>{x.l}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{background:'var(--surface2)',borderRadius:10,padding:'10px 13px',marginBottom:14}}>
+                  <div style={{fontSize:11,color:'var(--muted)',marginBottom:4}}>Current → Next Stop</div>
+                  <div style={{display:'flex',alignItems:'center',gap:8,fontSize:13,flexWrap:'wrap'}}>
+                    <span style={{fontWeight:700,color:rt.color}}>{cur?.name}</span>
+                    <span style={{color:'var(--muted)'}}>→</span>
+                    <span style={{fontWeight:600}}>{nxt?.name}</span>
+                    {nextEta&&<span style={{marginLeft:'auto',color:rt.color,fontFamily:'Syne',fontWeight:700,fontSize:13}}>⏱ {fmtEta(nextEta.etaMin)}</span>}
+                  </div>
+                  <div style={{marginTop:8}} className="progress-bar"><div className="progress-fill" style={{width:`${liveBus.progress*100}%`,background:rt.color}}/></div>
+                  <div style={{display:'flex',justifyContent:'space-between',marginTop:4,fontSize:10.5,color:'var(--muted)'}}>
+                    <span>{cur?.name}</span><span>{Math.round(liveBus.progress*100)}%</span><span>{nxt?.name}</span>
+                  </div>
+                </div>
+
+                {/* FULL ETA TIMELINE */}
+                <div style={{fontFamily:'Syne',fontWeight:700,fontSize:13,marginBottom:12,color:rt.color,display:'flex',alignItems:'center',gap:6}}>
+                  🗺 All 10 Stops · Live ETAs
+                  <span style={{fontFamily:'DM Sans',fontWeight:400,fontSize:10,color:'var(--muted)',marginLeft:'auto'}}>updates every tick</span>
+                </div>
+                <StopTimeline bus={liveBus}/>
+              </>;
+            })()}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// COMMUTE OPTIMIZER
+// ══════════════════════════════════════
+function CommuteOptimizer({buses,toast}){
+  const [from,setFrom]=useState('');
+  const [to,setTo]=useState('');
+  const [result,setResult]=useState(null);
+  const allStops=useMemo(()=>{const s=new Set();BUS_IDS.forEach(id=>BUS_ROUTES[id].stops.forEach(st=>s.add(st.name)));return [...s].sort();},[]);
+
+  function optimize(){
+    if(!from||!to){toast('Select stops first','warn','⚠️');return;}
+    const best=buses.find(b=>{const s=BUS_ROUTES[b.bus_id].stops;return s.some(x=>x.name===from)&&s.some(x=>x.name===to);})||buses.find(b=>b.status==='active')||buses[0];
+    // Compute real ETA using stop index
+    const etas=computeStopETAs(best);
+    const toEta=etas.find(e=>e.name===to);
+    const etaMin=toEta?.etaMin||Math.floor(Math.random()*18)+4;
+    const dist=(Math.random()*18+3).toFixed(1);
+    const fare=10+Math.round(dist*2);
+    setResult({from,to,dist,fare,bus:best.bus_id,route:BUS_ROUTES[best.bus_id].name,etaMin,co2:(dist*0.15).toFixed(2),color:BUS_ROUTES[best.bus_id].color});
+    toast(`✅ ${best.bus_id} · ${fmtEta(etaMin)} · ₹${fare}`,'accent','✅');
+  }
+
+  return (
+    <div className="page">
+      <div className="page-title">🚀 Commute Optimizer</div>
+      <div className="page-sub">Smart route matching across all 5 buses · 50 stops</div>
+      <div className="card" style={{padding:22,maxWidth:480}}>
+        <div style={{display:'flex',flexDirection:'column',gap:10,marginBottom:14}}>
+          <div><div className="form-label">From</div><select value={from} onChange={e=>setFrom(e.target.value)} style={{width:'100%'}}><option value="">Origin stop…</option>{allStops.map(s=><option key={s}>{s}</option>)}</select></div>
+          <div><div className="form-label">To</div><select value={to} onChange={e=>setTo(e.target.value)} style={{width:'100%'}}><option value="">Destination stop…</option>{allStops.filter(s=>s!==from).map(s=><option key={s}>{s}</option>)}</select></div>
+          <button className="btn btn-primary" style={{width:'100%'}} onClick={optimize}>⚡ Find Best Route</button>
+        </div>
+        {result&&(
+          <div style={{borderTop:'1px solid var(--border)',paddingTop:14}}>
+            <div className="section-title">✅ Best Match</div>
+            <div style={{background:'var(--surface2)',borderRadius:10,padding:12,marginBottom:12,borderLeft:`3px solid ${result.color}`}}>
+              <div style={{fontFamily:'Syne',fontWeight:800,fontSize:15,color:result.color,marginBottom:2}}>{result.bus}</div>
+              <div style={{fontSize:12,color:'var(--muted)',marginBottom:6}}>{result.route}</div>
+              <div style={{fontSize:12}}>{result.from} → {result.to}</div>
+            </div>
+            <div className="three-col" style={{gap:8}}>
+              {[{l:'ETA',v:fmtEta(result.etaMin),i:'⏱'},{l:'Distance',v:`${result.dist} km`,i:'📏'},{l:'Fare',v:`₹${result.fare}`,i:'💰'},{l:'CO₂',v:`${result.co2} kg`,i:'🌿'},{l:'Type',v:'Direct',i:'📍'},{l:'Comfort',v:'Good',i:'⭐'}].map(x=>(
+                <div key={x.l} style={{background:'var(--surface)',borderRadius:9,padding:'9px 10px'}}>
+                  <div style={{fontSize:16}}>{x.i}</div>
+                  <div style={{fontFamily:'Syne',fontWeight:700,marginTop:3}}>{x.v}</div>
+                  <div style={{fontSize:10.5,color:'var(--muted)'}}>{x.l}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// ECO MODE
+// ══════════════════════════════════════
+function EcoMode({buses,toast}){
+  const totalCo2=(buses.reduce((a,b)=>a+b.stopIndex*0.3,0)).toFixed(2);
+  const weekly=[1.2,2.1,0.9,1.8,2.4,1.6,2.0];
+  const maxW=Math.max(...weekly);
+  return (
+    <div className="page">
+      <div className="page-title">🌱 Eco Mode</div>
+      <div className="page-sub">Fleet sustainability impact</div>
+      <div className="two-col" style={{maxWidth:760,marginBottom:14}}>
+        <div className="card" style={{padding:22,textAlign:'center'}}>
+          <div style={{fontSize:13,color:'var(--muted)',marginBottom:10}}>Total CO₂ Saved</div>
+          <div style={{fontFamily:'Syne',fontWeight:800,fontSize:48,color:'var(--accent)',lineHeight:1}}>{totalCo2}</div>
+          <div style={{color:'var(--muted)',marginTop:4,fontSize:13}}>kilograms · all 5 buses</div>
+          <div style={{marginTop:12,fontSize:12.5,color:'var(--muted)'}}>=  {Math.max(1,Math.round(totalCo2/0.5))} trees planted 🌳</div>
+          <button className="btn btn-primary" style={{marginTop:14,width:'100%'}} onClick={()=>toast('🌿 Eco badge unlocked!','accent','🏆')}>🏆 Claim Badge</button>
+        </div>
+        <div className="card" style={{padding:22}}>
+          <div className="section-title">📊 Weekly CO₂ (kg)</div>
+          <div className="bar-wrap" style={{height:80,marginBottom:7}}>
+            {weekly.map((v,i)=><div key={i} className="bar" style={{height:`${(v/maxW)*100}%`,background:i===6?'var(--accent)':'rgba(0,229,160,0.35)'}}/>)}
+          </div>
+          <div style={{display:'flex',justifyContent:'space-between',fontSize:10.5,color:'var(--muted)'}}>
+            {['M','T','W','T','F','S','S'].map((d,i)=><span key={i}>{d}</span>)}
+          </div>
+          <div className="divider"/>
+          <div style={{display:'flex',justifyContent:'space-between',fontSize:12.5}}>
+            <span style={{color:'var(--muted)'}}>This week</span>
+            <span style={{color:'var(--accent)',fontWeight:600}}>{weekly.reduce((a,b)=>a+b,0).toFixed(1)} kg</span>
+          </div>
+        </div>
+      </div>
+      <div style={{display:'flex',gap:12,maxWidth:760,flexWrap:'wrap'}}>
+        {[{icon:'♻️',l:'Trips taken',v:'47'},{icon:'🚌',l:'Cars avoided',v:'12'},{icon:'⛽',l:'Fuel saved',v:'8.4L'},{icon:'🌍',l:'Eco rank',v:'#142'}].map(x=>(
+          <div key={x.l} className="card" style={{padding:'14px 18px',flex:'1',minWidth:120}}>
+            <div style={{fontSize:22}}>{x.icon}</div>
+            <div style={{fontFamily:'Syne',fontWeight:800,fontSize:20,marginTop:4}}>{x.v}</div>
+            <div style={{fontSize:11.5,color:'var(--muted)'}}>{x.l}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// ALERTS
+// ══════════════════════════════════════
+function AlertsPage({buses,toast}){
+  const [alerts,setAlerts]=useState([
+    {id:1,type:'info',icon:'🚌',title:'BUS-01 arriving',msg:'Expected at Central Station in 3 min',time:'Just now'},
+    {id:2,type:'warn',icon:'⚠️',title:'BUS-03 delayed',msg:'Adyar→Porur running 8 min late',time:'2 min ago'},
+    {id:3,type:'danger',icon:'🔴',title:'BUS-05 offline',msg:'No signal near Adyar stop',time:'5 min ago'},
+    {id:4,type:'info',icon:'✅',title:'BUS-02 on schedule',msg:'T Nagar→Anna Nagar running normally',time:'8 min ago'},
+  ]);
+  return (
+    <div className="page">
+      <div className="page-title">🔔 Alerts</div>
+      <div className="page-sub">Live notifications across all routes</div>
+      <div style={{maxWidth:560}}>
+        {alerts.map(a=>(
+          <div key={a.id} className={`alert-item ${a.type}`}>
+            <div style={{fontSize:18,marginTop:1}}>{a.icon}</div>
+            <div style={{flex:1}}>
+              <div style={{fontFamily:'Syne',fontWeight:700,fontSize:13.5}}>{a.title}</div>
+              <div style={{fontSize:13,marginTop:2}}>{a.msg}</div>
+              <div className="alert-time">{a.time}</div>
+            </div>
+            <button style={{background:'none',border:'none',color:'var(--muted)',cursor:'pointer'}} onClick={()=>setAlerts(p=>p.filter(x=>x.id!==a.id))}>✕</button>
+          </div>
+        ))}
+        {alerts.length===0&&<div style={{color:'var(--muted)',textAlign:'center',padding:40}}>✅ All clear</div>}
+        <button className="btn btn-outline btn-sm" style={{marginTop:6}} onClick={()=>{
+          const b=buses[Math.floor(Math.random()*buses.length)];
+          const na={id:Date.now(),type:'warn',icon:'⚠️',title:`${b.bus_id} delay`,msg:BUS_ROUTES[b.bus_id].name,time:'Just now'};
+          setAlerts(p=>[na,...p]);
+          toast(`⚠️ ${b.bus_id} delay`,'warn','⚠️');
+        }}>+ Simulate Alert</button>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// ADMIN DASHBOARD
+// ══════════════════════════════════════
+function AdminDashboard({page,toast,buses,setBuses,apiStatus,onApiConfig}){
+  const [simPanel,setSimPanel]=useState(false);
+  const [selSimBus,setSelSimBus]=useState('BUS-01');
+
+  const simulateDelay=id=>{setBuses(p=>p.map(b=>b.bus_id===id?{...b,_delayed:true,status:'delayed',speed:4}:b));toast(`⚠️ Delay: ${id}`,'warn','⚠️');};
+  const simulateBreak=id=>{setBuses(p=>p.map(b=>b.bus_id===id?{...b,_broken:true,status:'offline',speed:0}:b));toast(`💥 Breakdown: ${id}`,'danger','💥');};
+  const reset=id=>{setBuses(p=>p.map(b=>b.bus_id===id?{...b,_delayed:false,_broken:false,status:'active',speed:30}:b));toast(`✅ ${id} restored`,'accent','✅');};
+
+  if(page==='analytics') return <AdminAnalytics buses={buses}/>;
+  if(page==='alerts') return <AlertsPage buses={buses} toast={toast}/>;
+  if(page==='api') return (
+    <div className="page">
+      <div className="page-title">🔌 API Configuration</div>
+      <div className="page-sub">Connect your cloud GPS data source · supports REST, Firebase, WebSocket</div>
+      <div style={{maxWidth:620}}>
+        <ApiConfigPanel apiStatus={apiStatus} onApply={onApiConfig}/>
+        <div className="card" style={{padding:20}}>
+          <div className="section-title">📖 Integration Guide</div>
+          <div style={{display:'flex',flexDirection:'column',gap:10,fontSize:12.5,color:'var(--muted)'}}>
+            {[
+              {icon:'🌐',title:'REST API',desc:'Your server exposes GET /buses. coRIDEx polls it every N ms. Simplest integration — works with any backend.'},
+              {icon:'🔥',title:'Firebase Realtime DB',desc:'Write GPS data to /buses/{bus_id}. coRIDEx streams updates via Firebase REST polling. Zero backend code.'},
+              {icon:'⚡',title:'WebSocket',desc:'Lowest latency. Your server pushes [{bus_id, lat, lng, ...}] on each GPS tick. Auto-reconnects on drop.'},
+              {icon:'📡',title:'GPS Device Integration',desc:'Any GPS tracker (SIM808, Teltonika, Queclink) can POST to your backend → forwarded to one of the above transports.'},
+            ].map(x=>(
+              <div key={x.title} style={{display:'flex',gap:10,padding:'10px 12px',background:'var(--surface2)',borderRadius:9}}>
+                <span style={{fontSize:18,flexShrink:0}}>{x.icon}</span>
+                <div><div style={{fontFamily:'Syne',fontWeight:700,color:'var(--text)',marginBottom:2}}>{x.title}</div><div>{x.desc}</div></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const active=buses.filter(b=>b.status==='active').length;
+  const delayed=buses.filter(b=>b.status==='delayed').length;
+  const offline=buses.filter(b=>b.status==='offline').length;
+
+  return (
+    <div className="page">
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
+        <div><div className="page-title">Fleet Monitor</div><div className="page-sub" style={{margin:0}}>5 buses · 10 stops each · Live</div></div>
+        <div style={{display:'flex',gap:8}}>
+          <button className="btn btn-outline btn-sm" onClick={()=>setSimPanel(!simPanel)}>⚙️ Sim Panel</button>
+        </div>
+      </div>
+
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:12,marginBottom:16}}>
+        {[{v:5,l:'Total',i:'🚌',c:'var(--accent2)'},{v:active,l:'Active',i:'✅',c:'var(--accent)'},{v:delayed,l:'Delayed',i:'⚠️',c:'var(--accent3)'},{v:offline,l:'Offline',i:'🔴',c:'var(--danger)'}].map(s=>(
+          <div key={s.l} className="stat-card">
+            <div style={{display:'flex',justifyContent:'space-between'}}>
+              <div><div className="stat-val" style={{color:s.c}}>{s.v}</div><div className="stat-label">{s.l}</div></div>
+              <span style={{fontSize:20}}>{s.i}</span>
+            </div>
+            <div style={{marginTop:8}} className="progress-bar"><div className="progress-fill" style={{width:`${(s.v/5)*100}%`,background:s.c}}/></div>
+          </div>
+        ))}
+      </div>
+
+      <div className="two-col" style={{alignItems:'start'}}>
+        <div className="card" style={{padding:0,overflow:'hidden'}}>
+          <div style={{padding:'11px 15px',borderBottom:'1px solid var(--border)',display:'flex',gap:8,alignItems:'center'}}>
+            <span className="live-dot pulse"/><span style={{fontFamily:'Syne',fontWeight:700,fontSize:13.5}}>Live Bus Table · All Routes</span>
+          </div>
+          <div style={{overflowX:'auto'}}>
+            <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
+              <thead>
+                <tr style={{borderBottom:'1px solid var(--border)'}}>
+                  {['','Bus ID','Route','Current Stop','Next Stop ETA','Speed','Status','Actions'].map(h=>(
+                    <th key={h} style={{padding:'8px 11px',textAlign:'left',color:'var(--muted)',fontWeight:600,fontSize:10,textTransform:'uppercase',letterSpacing:'0.4px'}}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {buses.map(b=>{
+                  const rt=BUS_ROUTES[b.bus_id];
+                  const etas=computeStopETAs(b);
+                  const nextStop=etas.find(e=>e.state==='next');
+                  const cur=rt.stops[b.stopIndex];
+                  return (
+                    <tr key={b.bus_id} style={{borderBottom:'1px solid var(--border)'}} onMouseEnter={e=>e.currentTarget.style.background='var(--surface2)'} onMouseLeave={e=>e.currentTarget.style.background=''}>
+                      <td style={{padding:'8px 11px'}}><div style={{width:9,height:9,borderRadius:'50%',background:rt.color}}/></td>
+                      <td style={{padding:'8px 11px',fontFamily:'Syne',fontWeight:700}}>{b.bus_id}</td>
+                      <td style={{padding:'8px 11px',color:'var(--muted)',maxWidth:110,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{rt.name}</td>
+                      <td style={{padding:'8px 11px'}}><span style={{color:rt.color,fontWeight:600}}>{cur?.name}</span></td>
+                      <td style={{padding:'8px 11px'}}>
+                        {nextStop?<span style={{color:'var(--accent)',fontWeight:600,fontFamily:'Syne'}}>⏱ {fmtEta(nextStop.etaMin)}</span>:<span style={{color:'var(--muted)'}}>—</span>}
+                        {nextStop&&<div style={{fontSize:10,color:'var(--muted)',marginTop:1}}>{nextStop.name}</div>}
+                      </td>
+                      <td style={{padding:'8px 11px'}}>{Math.round(b.speed)} km/h</td>
+                      <td style={{padding:'8px 11px'}}><span className={`bus-badge ${b.status}`}>{b.status}</span></td>
+                      <td style={{padding:'6px 8px'}}>
+                        <div style={{display:'flex',gap:3}}>
+                          <button className="btn btn-sm btn-outline" onClick={()=>simulateDelay(b.bus_id)} title="Delay">⏸</button>
+                          <button className="btn btn-sm btn-danger" onClick={()=>simulateBreak(b.bus_id)} title="Break">💥</button>
+                          <button className="btn btn-sm" style={{background:'rgba(0,229,160,0.1)',border:'1px solid rgba(0,229,160,0.3)',color:'var(--accent)'}} onClick={()=>reset(b.bus_id)} title="Reset">↩</button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style={{display:'flex',flexDirection:'column',gap:12}}>
+          <div className="card" style={{height:240,overflow:'hidden',padding:0,borderRadius:13}}>
+            <BusMap buses={buses}/>
+          </div>
+
+          {simPanel&&(
+            <div className="card" style={{padding:16}}>
+              <div className="section-title">🧪 Simulation</div>
+              <div style={{marginBottom:9}}>
+                <select value={selSimBus} onChange={e=>setSelSimBus(e.target.value)} style={{width:'100%'}}>
+                  {BUS_IDS.map(id=><option key={id}>{id} — {BUS_ROUTES[id].name}</option>)}
+                </select>
+              </div>
+              <div style={{display:'flex',gap:6}}>
+                <button className="btn btn-outline btn-sm" style={{flex:1}} onClick={()=>simulateDelay(selSimBus.split(' ')[0])}>⏸ Delay</button>
+                <button className="btn btn-danger btn-sm" style={{flex:1}} onClick={()=>simulateBreak(selSimBus.split(' ')[0])}>💥 Break</button>
+                <button className="btn btn-sm" style={{flex:1,background:'rgba(0,229,160,0.1)',border:'1px solid rgba(0,229,160,0.3)',color:'var(--accent)'}} onClick={()=>reset(selSimBus.split(' ')[0])}>↩ Reset</button>
+              </div>
+            </div>
+          )}
+
+          <div className="card" style={{padding:14}}>
+            <div className="section-title">🗺 5 Active Routes</div>
+            {BUS_IDS.map(id=>{
+              const bus=buses.find(b=>b.bus_id===id);
+              const nextEta=bus?computeStopETAs(bus).find(e=>e.state==='next'):null;
+              return (
+                <div key={id} style={{display:'flex',alignItems:'center',gap:9,padding:'6px 0',borderBottom:'1px solid var(--border)'}}>
+                  <div style={{width:10,height:10,borderRadius:'50%',background:BUS_ROUTES[id].color,flexShrink:0,boxShadow:`0 0 5px ${BUS_ROUTES[id].color}`}}/>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontFamily:'Syne',fontWeight:700,fontSize:12}}>{id} <span style={{color:'var(--muted)',fontSize:10,fontFamily:'DM Sans'}}>Stop {bus?.stopIndex+1||1}/10</span></div>
+                    <div style={{fontSize:10.5,color:'var(--muted)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{BUS_ROUTES[id].name}</div>
+                  </div>
+                  {nextEta&&<span style={{fontSize:10.5,color:'var(--accent)',fontWeight:700,fontFamily:'Syne',flexShrink:0}}>⏱{fmtEta(nextEta.etaMin)}</span>}
+                  <span className={`bus-badge ${bus?.status||'active'}`} style={{fontSize:9.5}}>{bus?.status||'active'}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// ADMIN ANALYTICS
+// ══════════════════════════════════════
+function AdminAnalytics({buses}){
+  const trips=[42,38,55,47,61,70,58];
+  const delays=[3,5,2,8,4,2,6];
+  return (
+    <div className="page">
+      <div className="page-title">📈 Analytics</div>
+      <div className="page-sub">Fleet performance & trends</div>
+      <div className="two-col" style={{maxWidth:800,marginBottom:14}}>
+        <div className="card" style={{padding:20}}>
+          <div className="section-title">🚌 Weekly Trips</div>
+          <div className="bar-wrap" style={{height:85,marginBottom:7}}>
+            {trips.map((v,i)=><div key={i} className="bar" style={{height:`${(v/Math.max(...trips))*100}%`,background:`rgba(0,229,160,${0.3+0.7*(v/Math.max(...trips))})`}}/>)}
+          </div>
+          <div style={{display:'flex',justifyContent:'space-between',fontSize:10.5,color:'var(--muted)'}}>
+            {['M','T','W','T','F','S','S'].map((d,i)=><span key={i}>{d}</span>)}
+          </div>
+          <div className="divider"/>
+          <div style={{display:'flex',justifyContent:'space-between',fontSize:12.5}}>
+            <span style={{color:'var(--muted)'}}>Total</span>
+            <span style={{color:'var(--accent)',fontWeight:600}}>{trips.reduce((a,b)=>a+b,0)} trips</span>
+          </div>
+        </div>
+        <div className="card" style={{padding:20}}>
+          <div className="section-title">⚠️ Delay Incidents</div>
+          <div className="bar-wrap" style={{height:85,marginBottom:7}}>
+            {delays.map((v,i)=><div key={i} className="bar" style={{height:`${(v/Math.max(...delays))*100}%`,background:`rgba(245,158,11,${0.3+0.7*(v/Math.max(...delays))})`}}/>)}
+          </div>
+          <div style={{display:'flex',justifyContent:'space-between',fontSize:10.5,color:'var(--muted)'}}>
+            {['M','T','W','T','F','S','S'].map((d,i)=><span key={i}>{d}</span>)}
+          </div>
+          <div className="divider"/>
+          <div style={{display:'flex',justifyContent:'space-between',fontSize:12.5}}>
+            <span style={{color:'var(--muted)'}}>Daily avg</span>
+            <span style={{color:'var(--accent3)',fontWeight:600}}>{(delays.reduce((a,b)=>a+b,0)/7).toFixed(1)} incidents</span>
+          </div>
+        </div>
+      </div>
+      <div className="three-col" style={{maxWidth:800}}>
+        {[{l:'On-time Rate',v:'87%',i:'✅',c:'var(--accent)'},{l:'Avg Speed',v:`${Math.round(buses.reduce((a,b)=>a+b.speed,0)/buses.length)} km/h`,i:'⚡',c:'var(--accent2)'},{l:'Fleet Uptime',v:'94%',i:'📡',c:'var(--accent3)'}].map(x=>(
+          <div key={x.l} className="stat-card"><span style={{fontSize:22}}>{x.i}</span><div className="stat-val" style={{color:x.c,marginTop:6}}>{x.v}</div><div className="stat-label">{x.l}</div></div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════
+// ROOT APP
+// ══════════════════════════════════════
+function App(){
+  const [auth,setAuth]=useState(null);
+  const [page,setPage]=useState('dashboard');
+  const [buses,setBuses]=useState(initBuses);
+  const [apiStatus,setApiStatus]=useState('mock');
+  const {toasts,add:toast,remove}=useToasts();
+
+  // ─ MASTER MOVEMENT ENGINE (mock mode) ─
+  useEffect(()=>{
+    if(apiStatus!=='mock') return; // yield to real API if connected
+    const TICK=700;
+    const id=setInterval(()=>{
+      setBuses(prev=>prev.map(bus=>{
+        if(bus._broken) return bus;
+        const stops=BUS_ROUTES[bus.bus_id].stops;
+        const spd=Math.max(bus._delayed?2:8,Math.min(70,bus.speed+(Math.random()-0.48)*4));
+        const rate=(spd/50)*0.065+Math.random()*0.03;
+        let prog=bus.progress+rate;
+        let si=bus.stopIndex;
+        if(prog>=1){prog=0;si=(si+1)%stops.length;}
+        const cur=stops[si],nxt=stops[(si+1)%stops.length];
+        const pos=lerp(cur,nxt,prog);
+        return {...bus,lat:pos.lat,lng:pos.lng,speed:spd,progress:prog,stopIndex:si,status:bus._delayed?'delayed':'active'};
+      }));
+    },TICK);
+    return ()=>clearInterval(id);
+  },[apiStatus]);
+
+  // ─ CLOUD API handler ─
+  function handleApiConfig(cfg){
+    globalAdapter.disconnect();
+    globalAdapter=new BusApiAdapter(cfg);
+    setApiStatus(cfg.mode==='mock'?'mock':'connecting');
+    globalAdapter.connect(
+      (data)=>{
+        setApiStatus('live');
+        // Merge cloud data — cloud wins for lat/lng/speed/status, preserve local flags
+        setBuses(prev=>data.map(d=>{
+          const local=prev.find(b=>b.bus_id===d.bus_id)||{};
+          return {...local,...d};
+        }));
+      },
+      (err)=>{
+        setApiStatus('error');
+        toast(`API error: ${err.message}`,'danger','⚠️');
+      }
+    );
+    if(cfg.mode!=='mock') toast(`🔌 Connecting via ${cfg.mode.toUpperCase()}…`,'accent','🔌');
+    else toast('🟡 Switched to mock mode','warn','🟡');
+  }
+
+  function login(role){setAuth(role);setPage('dashboard');toast(`Welcome! ${role==='admin'?'Fleet Admin':'Passenger'} view`,'accent',role==='admin'?'🛠':'🧑');}
+  function logout(){setAuth(null);setPage('dashboard');globalAdapter.disconnect();setApiStatus('mock');}
+
+  if(!auth) return <><Login onLogin={login}/><Toast toasts={toasts} remove={remove}/></>;
+
+  const isAdmin=auth==='admin';
+  const userNav=[{id:'dashboard',l:'Dashboard',i:'🗺'},{id:'commute',l:'Commute',i:'🚀'},{id:'eco',l:'Eco Mode',i:'🌱'},{id:'alerts',l:'Alerts',i:'🔔'}];
+  const adminNav=[{id:'dashboard',l:'Monitor',i:'📊'},{id:'analytics',l:'Analytics',i:'📈'},{id:'api',l:'API Config',i:'🔌'},{id:'alerts',l:'Alerts',i:'🔔'}];
+  const nav=isAdmin?adminNav:userNav;
+
+  const statusColor={'mock':'var(--accent3)','live':'var(--accent)','connecting':'var(--accent2)','error':'var(--danger)','idle':'var(--muted)'}[apiStatus]||'var(--muted)';
+
+  return (
+    <div className="app">
+      <Toast toasts={toasts} remove={remove}/>
+      <nav className="navbar">
+        <div className="brand">co<span>RIDE</span>x</div>
+        <div className="nav-links">
+          {nav.map(n=><button key={n.id} className={`nav-btn ${page===n.id?'active':''}`} onClick={()=>setPage(n.id)}>{n.i} {n.l}</button>)}
+        </div>
+        <div className="nav-right">
+          <div className="api-badge" onClick={()=>isAdmin&&setPage('api')} title={isAdmin?'Configure API':''}>
+            <div className={`api-dot ${apiStatus==='live'?'':apiStatus}`}/>
+            <span>{apiStatus.toUpperCase()}</span>
+          </div>
+          <span className="role-badge">{isAdmin?'🛠 Admin':'🧑 Passenger'}</span>
+          <button className="logout-btn" onClick={logout}>Sign out</button>
+        </div>
+      </nav>
+      <div className="body">
+        <aside className="sidebar">
+          <div className="sidebar-section">Navigate</div>
+          {nav.map(n=><button key={n.id} className={`sidebar-btn ${page===n.id?'active':''}`} onClick={()=>setPage(n.id)}><span className="sidebar-icon">{n.i}</span>{n.l}</button>)}
+          <div className="divider"/>
+          <div className="sidebar-section">Live Buses</div>
+          {buses.map(b=>{
+            const rt=BUS_ROUTES[b.bus_id];
+            const nextEta=computeStopETAs(b).find(e=>e.state==='next');
+            return (
+              <div key={b.bus_id} style={{padding:'4px 10px',display:'flex',alignItems:'center',gap:7,fontSize:11}}>
+                <div style={{width:7,height:7,borderRadius:'50%',background:rt.color,flexShrink:0,boxShadow:`0 0 4px ${rt.color}`}}/>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
+                    <span style={{fontWeight:700}}>{b.bus_id}</span>
+                    <span style={{color:'var(--muted)',marginLeft:5}}>{rt.stops[b.stopIndex]?.name}</span>
+                  </div>
+                  {nextEta&&<div style={{color:rt.color,fontSize:10,fontFamily:'Syne',fontWeight:700}}>⏱ {fmtEta(nextEta.etaMin)}</div>}
+                </div>
+              </div>
+            );
+          })}
+          <div className="divider"/>
+          <div style={{padding:'6px 10px',fontSize:10.5,color:'var(--muted)'}}>
+            <div style={{display:'flex',justifyContent:'space-between',marginBottom:4}}><span>API</span><span style={{color:statusColor}}>● {apiStatus}</span></div>
+            <div style={{display:'flex',justifyContent:'space-between',marginBottom:4}}><span>Refresh</span><span>0.7s</span></div>
+            <div style={{display:'flex',justifyContent:'space-between'}}><span>ETA Engine</span><span style={{color:'var(--accent)'}}>✓ Live</span></div>
+          </div>
+        </aside>
+        <main className="content" style={{overflow:'hidden'}}>
+          {isAdmin
+            ? <AdminDashboard key={page} page={page} toast={toast} buses={buses} setBuses={setBuses} apiStatus={apiStatus} onApiConfig={handleApiConfig}/>
+            : <UserDashboard  key={page} page={page} toast={toast} buses={buses}/>
+          }
+        </main>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
